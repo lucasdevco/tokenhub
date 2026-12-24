@@ -123,6 +123,20 @@ func (q *Queries) DeleteFile(ctx context.Context, arg DeleteFileParams) error {
 	return err
 }
 
+const deletePendingByName = `-- name: DeletePendingByName :exec
+DELETE FROM pending WHERE source = ?1 AND name = ?2
+`
+
+type DeletePendingByNameParams struct {
+	Source string
+	Name   string
+}
+
+func (q *Queries) DeletePendingByName(ctx context.Context, arg DeletePendingByNameParams) error {
+	_, err := q.db.ExecContext(ctx, deletePendingByName, arg.Source, arg.Name)
+	return err
+}
+
 const deleteRecord = `-- name: DeleteRecord :exec
 DELETE FROM records WHERE metadata_file = ?1 AND source = ?2
 `
@@ -144,6 +158,88 @@ UPDATE pending SET ready = 1 WHERE id = ?
 func (q *Queries) EndCaptureWrite(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, endCaptureWrite, id)
 	return err
+}
+
+const expiredFiles = `-- name: ExpiredFiles :many
+SELECT name FROM files
+WHERE source = ?1 AND modified < ?2 AND name > ?3
+ORDER BY name LIMIT ?4
+`
+
+type ExpiredFilesParams struct {
+	Source    string
+	Cutoff    int64
+	AfterName string
+	PageSize  int64
+}
+
+func (q *Queries) ExpiredFiles(ctx context.Context, arg ExpiredFilesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, expiredFiles,
+		arg.Source,
+		arg.Cutoff,
+		arg.AfterName,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expiredRecords = `-- name: ExpiredRecords :many
+SELECT metadata_file FROM records
+WHERE source = ?1 AND watch = 0 AND modified < ?2 AND metadata_file > ?3
+ORDER BY metadata_file LIMIT ?4
+`
+
+type ExpiredRecordsParams struct {
+	Source    string
+	Cutoff    int64
+	AfterName string
+	PageSize  int64
+}
+
+func (q *Queries) ExpiredRecords(ctx context.Context, arg ExpiredRecordsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, expiredRecords,
+		arg.Source,
+		arg.Cutoff,
+		arg.AfterName,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var metadata_file string
+		if err := rows.Scan(&metadata_file); err != nil {
+			return nil, err
+		}
+		items = append(items, metadata_file)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getFile = `-- name: GetFile :one

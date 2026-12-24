@@ -10,6 +10,7 @@ logging:
   enabled: true
   console: true
   log_dir: "logs" # Relative to the configuration file directory.
+  retention_days: 7 # Days to keep request logs; 0 disables automatic cleanup.
 http_client:
   # Optional explicit upstream proxy (HTTP or SOCKS5):
   # proxy_url: "http://127.0.0.1:6152"

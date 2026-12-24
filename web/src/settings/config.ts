@@ -20,7 +20,12 @@ export type Provider = {
 // Form fields are typed; the YAML document still preserves unknown fields.
 export type Configuration = {
   server?: { host?: string; port?: number };
-  logging?: { enabled?: boolean; log_dir?: string; console?: boolean };
+  logging?: {
+    enabled?: boolean;
+    log_dir?: string;
+    console?: boolean;
+    retention_days?: number;
+  };
   http_client?: { proxy_url?: string; proxy_from_environment?: boolean };
   providers?: Record<string, Provider>;
   active_provider?: string;

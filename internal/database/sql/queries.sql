@@ -77,3 +77,13 @@ GROUP BY bucket;
 
 -- name: OrphanFiles :exec
 UPDATE files SET owner='',complete=0 WHERE owner=sqlc.arg(owner) AND source=sqlc.arg(source);
+-- name: DeletePendingByName :exec
+DELETE FROM pending WHERE source = sqlc.arg(source) AND name = sqlc.arg(name);
+-- name: ExpiredRecords :many
+SELECT metadata_file FROM records
+WHERE source = sqlc.arg(source) AND watch = 0 AND modified < sqlc.arg(cutoff) AND metadata_file > sqlc.arg(after_name)
+ORDER BY metadata_file LIMIT sqlc.arg(page_size);
+-- name: ExpiredFiles :many
+SELECT name FROM files
+WHERE source = sqlc.arg(source) AND modified < sqlc.arg(cutoff) AND name > sqlc.arg(after_name)
+ORDER BY name LIMIT sqlc.arg(page_size);

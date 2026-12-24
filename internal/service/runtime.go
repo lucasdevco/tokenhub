@@ -190,6 +190,13 @@ func buildRecorder(config *Config) (*capture.Recorder, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to create recorder: %w", err)
 	}
+	retentionDays := DefaultLogRetentionDays
+	if config.Logging.RetentionDays != nil {
+		retentionDays = *config.Logging.RetentionDays
+	}
+	if retentionDays > 0 {
+		recorder.StartCleanup(retentionDays, capture.DefaultCleanupInterval)
+	}
 	log.Printf("Logging requests/responses to: %s", config.Logging.LogDir)
 	return recorder, nil
 }

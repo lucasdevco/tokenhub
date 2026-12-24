@@ -50,14 +50,17 @@ type ServerConfig struct {
 	Host string `yaml:"host"`
 }
 
+const DefaultLogRetentionDays = 7
+
 type Config struct {
 	DatabasePath string        `yaml:"-"`
 	WebUI        *WebUIConfig  `yaml:"webui"`
 	Server       *ServerConfig `yaml:"server"`
 	Logging      struct {
-		Enabled bool   `yaml:"enabled"`
-		Console bool   `yaml:"console"`
-		LogDir  string `yaml:"log_dir"`
+		Enabled       bool   `yaml:"enabled"`
+		Console       bool   `yaml:"console"`
+		LogDir        string `yaml:"log_dir"`
+		RetentionDays *int   `yaml:"retention_days,omitempty"`
 	} `yaml:"logging"`
 	HTTPClient     HTTPClientConfig    `yaml:"http_client"`
 	Providers      map[string]Provider `yaml:"providers"`
@@ -224,6 +227,12 @@ func ParseConfig(data []byte, filename string) (*Config, error) {
 		if _, err := buildReverseProxy(&config, nil, client); err != nil {
 			return nil, err
 		}
+	}
+	if config.Logging.RetentionDays == nil {
+		days := DefaultLogRetentionDays
+		config.Logging.RetentionDays = &days
+	} else if *config.Logging.RetentionDays < 0 {
+		return nil, fmt.Errorf("logging.retention_days must be 0 or greater")
 	}
 	base, err := filepath.Abs(filepath.Dir(filename))
 	if err != nil {

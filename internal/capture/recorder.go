@@ -19,13 +19,25 @@ import (
 )
 
 type Recorder struct {
-	dir      string
-	console  bool
-	mu       sync.Mutex
-	active   map[*Transaction]struct{}
-	idle     chan struct{}
-	stopping bool
-	index    *database.Database
+	dir            string
+	console        bool
+	mu             sync.Mutex
+	active         map[*Transaction]struct{}
+	idle           chan struct{}
+	stopping       bool
+	index          *database.Database
+	indexClosed    bool
+	cleanupCancel  context.CancelFunc
+	cleanupDone    chan struct{}
+	cleanupRunning bool
+}
+
+func (r *Recorder) closeIndexLocked() error {
+	if r.indexClosed {
+		return nil
+	}
+	r.indexClosed = true
+	return r.index.Close()
 }
 
 func NewRecorder(dir, dbPath string, console bool) (*Recorder, error) {
@@ -244,8 +256,8 @@ func (tx *Transaction) End(cause error) {
 				delete(r.active, tx)
 				if len(r.active) == 0 {
 					close(r.idle)
-					if r.stopping {
-						_ = r.index.Close()
+					if r.stopping && !r.cleanupRunning {
+						_ = r.closeIndexLocked()
 					}
 				}
 			}()
@@ -271,20 +283,39 @@ func (r *Recorder) Shutdown(ctx context.Context) error {
 	r.mu.Lock()
 	r.stopping = true
 	idle := r.idle
-	if len(r.active) == 0 {
-		r.mu.Unlock()
-		return r.index.Close()
-	}
+	hasActive := len(r.active) > 0
+	cleanupCancel := r.cleanupCancel
+	cleanupDone := r.cleanupDone
 	r.mu.Unlock()
-	select {
-	case <-idle:
-		return r.index.Close()
-	case <-ctx.Done():
-		r.mu.Lock()
-		for tx := range r.active {
-			tx.abort(ctx.Err())
-		}
-		r.mu.Unlock()
-		return ctx.Err()
+
+	if cleanupCancel != nil {
+		cleanupCancel()
 	}
+	if cleanupDone != nil {
+		select {
+		case <-cleanupDone:
+		case <-ctx.Done():
+			r.mu.Lock()
+			for tx := range r.active {
+				tx.abort(ctx.Err())
+			}
+			r.mu.Unlock()
+			return ctx.Err()
+		}
+	}
+	if hasActive {
+		select {
+		case <-idle:
+		case <-ctx.Done():
+			r.mu.Lock()
+			for tx := range r.active {
+				tx.abort(ctx.Err())
+			}
+			r.mu.Unlock()
+			return ctx.Err()
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.closeIndexLocked()
 }

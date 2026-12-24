@@ -268,3 +268,35 @@ func TestProviderConfigurationRejectsLegacyAndInvalidSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestLoggingRetentionDaysConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+
+	cfg, err := ParseConfig([]byte("server: {}\nlogging:\n  enabled: true\n"), path)
+	if err != nil {
+		t.Fatalf("default retention failed: %v", err)
+	}
+	if cfg.Logging.RetentionDays == nil || *cfg.Logging.RetentionDays != DefaultLogRetentionDays {
+		t.Fatalf("default retention = %v, want %d", cfg.Logging.RetentionDays, DefaultLogRetentionDays)
+	}
+
+	cfg, err = ParseConfig([]byte("server: {}\nlogging:\n  enabled: true\n  retention_days: 0\n"), path)
+	if err != nil {
+		t.Fatalf("zero retention failed: %v", err)
+	}
+	if cfg.Logging.RetentionDays == nil || *cfg.Logging.RetentionDays != 0 {
+		t.Fatalf("zero retention = %v, want 0", cfg.Logging.RetentionDays)
+	}
+
+	cfg, err = ParseConfig([]byte("server: {}\nlogging:\n  enabled: true\n  retention_days: 14\n"), path)
+	if err != nil {
+		t.Fatalf("custom retention failed: %v", err)
+	}
+	if cfg.Logging.RetentionDays == nil || *cfg.Logging.RetentionDays != 14 {
+		t.Fatalf("custom retention = %v, want 14", cfg.Logging.RetentionDays)
+	}
+
+	if _, err := ParseConfig([]byte("server: {}\nlogging:\n  enabled: true\n  retention_days: -1\n"), path); err == nil {
+		t.Fatal("negative retention_days accepted")
+	}
+}

@@ -105,6 +105,27 @@ export default function BasicSettings({
           </Button>
         </div>
       </Field>
+      <Field
+        inputId="logs-retention-days"
+        label={t("Log retention (days)")}
+        help={t(
+          "Automatically delete request logs older than this many days. Set to 0 to keep logs indefinitely.",
+        )}
+      >
+        <Input
+          id="logs-retention-days"
+          aria-describedby="logs-retention-days-help"
+          type="number"
+          min="0"
+          value={config.logging?.retention_days ?? 7}
+          onChange={(e) =>
+            edit(
+              ["logging", "retention_days"],
+              e.target.value === "" ? undefined : Number(e.target.value),
+            )
+          }
+        />
+      </Field>
       <Field label={t("Console output")}>
         <Toggle
           label={t("Write to service console")}

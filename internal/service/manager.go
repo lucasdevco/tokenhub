@@ -30,6 +30,7 @@ logging:
   enabled: true
   console: false
   log_dir: "logs"
+  retention_days: 7
 http_client:
   proxy_from_environment: false
 webui:
