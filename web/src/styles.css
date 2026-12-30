@@ -329,7 +329,7 @@ h2 {
   gap: 10px;
   margin-top: 16px;
 }
-.yaml-editor {
+.toml-editor {
   display: block;
   width: 100%;
   min-height: 480px;
@@ -600,7 +600,7 @@ input[type="file"] {
     flex: 1;
     min-width: 160px;
   }
-  .yaml-editor {
+  .toml-editor {
     min-height: 400px;
     font-size: 12px;
   }

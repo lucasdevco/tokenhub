@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-unused-vars": "error"
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "localdist/**",
+    "serverdist/**",
+    "src/route-tree.gen.ts"
+  ]
+}

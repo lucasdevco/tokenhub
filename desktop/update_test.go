@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/lucasdevco/tokenhub/internal/service"
+	"github.com/lucasdevco/tokenhub/internal/bootstrap/local"
 )
 
 func TestUpdatePanelAndWindowStates(t *testing.T) {
@@ -24,7 +24,7 @@ func TestUpdatePanelAndWindowStates(t *testing.T) {
 		{updateRestarting, "正在重启更新…"},
 	} {
 		t.Run(test.label, func(t *testing.T) {
-			a := &app{status: service.Status{State: "stopped"}, update: appUpdate{
+			a := &app{status: local.Status{State: "stopped"}, update: appUpdate{
 				phase: test.phase, release: &mygo.Update{Version: "0.2.0"}, downloaded: 2e6, total: 4e6,
 			}}
 			panel := ui.NewTester(a.view, 360, a.panelHeight())

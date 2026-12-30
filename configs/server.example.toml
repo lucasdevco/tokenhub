@@ -1,0 +1,139 @@
+# TokenHub 服务端多租户网关配置示例（cmd/tokenhub-server）
+# 复制后使用：
+#   cp configs/server.example.toml server.toml
+#   go run ./cmd/tokenhub-server -config server.toml
+#
+# 所有敏感项与运行参数均可通过进程环境变量覆盖（服务端不自动加载 .env 文件）：
+#   TOKENHUB_LISTEN / TOKENHUB_INSTANCE_ID / TOKENHUB_MULTI_NODE / TOKENHUB_SHUTDOWN_GRACE
+#   TOKENHUB_LOG_FORMAT / TOKENHUB_LOG_COLOR / TOKENHUB_DB_DRIVER / TOKENHUB_DB_DSN
+#   TOKENHUB_DB_MAX_OPEN_CONNS / TOKENHUB_DB_MAX_IDLE_CONNS
+#   TOKENHUB_OBS_ARCHIVE_ENABLED / TOKENHUB_OBS_ARCHIVE_BACKEND / TOKENHUB_OBS_ARCHIVE_DIR
+#   TOKENHUB_RATE_LIMIT_BACKEND / TOKENHUB_BILLING_ENABLED / TOKENHUB_JWT_SECRET
+#   TOKENHUB_ADMIN_USER / TOKENHUB_ADMIN_PASS / TOKENHUB_WEBHOOK_SECRET
+
+listen = "127.0.0.1:8080"
+# 留空时自动生成 "srv-<uuid>"
+instance_id = ""
+# 多实例部署设为 true（要求 database.driver = "postgres"，开启归档时需使用 backend = "s3"）
+multi_node = false
+shutdown_grace = "30s"
+# 支持 "text"（默认）或 "json"
+log_format = "text"
+# 彩色日志开关："auto"（本地开发自动启用，生产构建默认关闭）| "always" | "never"
+log_color = "auto"
+
+[database]
+# 单机模式可用 "sqlite"；多实例生产环境使用 "postgres"
+driver = "sqlite"
+dsn = "tokenhub-server.db"
+# PostgreSQL 示例：
+# driver = "postgres"
+# dsn = "postgres://tokenhub:replace-with-password@127.0.0.1:5432/tokenhub?sslmode=disable"
+max_open_conns = 32
+max_idle_conns = 8
+conn_max_lifetime = "30m"
+conn_max_idle_time = "5m"
+
+[observability]
+# 服务端可观测请求日志（元数据存入 obs_request_logs，热请求/响应载荷存入 obs_request_payloads）
+enabled = true
+capture_payloads = true
+max_payload_bytes = 262144
+
+[observability.archive]
+# 开启后按 retain_hot 将热载荷归档到 S3 接口存储并清空 obs_request_payloads（数据库仅留元数据）
+# 查看日志详情时会自动从归档回源读取；单实例默认 backend = "fs"（本地磁盘实现 S3 接口）
+enabled = false
+backend = "fs"
+dir = "archives"
+interval = "5m"
+retain_hot = "24h"
+# 多实例部署请使用 backend = "s3" 并配置以下 S3 兼容参数（也支持 TOKENHUB_OBS_S3_* 环境变量）：
+# backend = "s3"
+# s3_endpoint = "https://s3.amazonaws.com"
+# s3_bucket = "tokenhub-archives"
+# s3_region = "us-east-1"
+# s3_access_key = ""
+# s3_secret_key = ""
+
+[gateway]
+# 单次请求最大 Body 字节数（默认 10 MiB）
+max_body_bytes = 10485760
+# 可选：未启用租户 Key 鉴权时的静态测试网关密钥
+api_key = ""
+# 可选：全局上游出站代理
+proxy_url = ""
+
+[routing]
+probe_interval = "30s"
+snapshot_sync_interval = "60s"
+pg_notify_channel = "tokenhub_config"
+
+[billing]
+enabled = false
+max_stream_duration = "15m"
+heartbeat_timeout = "30s"
+recovery_interval = "15s"
+# 单次请求扣费上限（1 USD = 1_000_000_000 units）
+max_single_charge_units = 1000000000000000
+
+[[billing.default_prices]]
+model = "gpt-4o"
+version = 1
+input_per_million_usd = "2.50"
+output_per_million_usd = "10.00"
+cache_read_multiplier = "0.5"
+
+[[billing.default_prices]]
+model = "claude-sonnet-4-5"
+version = 1
+input_per_million_usd = "3.00"
+output_per_million_usd = "15.00"
+cache_read_multiplier = "0.1"
+cache_write_5m_multiplier = "1.25"
+cache_write_1h_multiplier = "2.0"
+
+[rate_limit]
+rpm = 600
+tpm = 500000
+# 限流存储后端："memory"（单机默认）或 "db"（基于 Core DB，多实例 PostgreSQL 默认自动启用）
+backend = "memory"
+
+[admin]
+# 生产环境请通过 TOKENHUB_JWT_SECRET 注入至少 32 字节随机密钥
+jwt_secret = "replace-with-32-byte-random-secret"
+session_ttl = "24h"
+reauth_max_age = "15m"
+# 首次启动自动创建初始管理员（生产环境建议通过环境变量注入）
+bootstrap_user = "admin"
+bootstrap_pass = "replace-with-strong-password"
+bootstrap_tenant = "default"
+
+[commerce]
+subscription_reset_interval = "5m"
+
+[commerce.webhook_secrets]
+default = "replace-with-webhook-secret"
+
+[[upstreams]]
+id = "openai-primary"
+name = "OpenAI Primary"
+# 支持: openai_chat | openai_responses | anthropic_messages | gemini | passthrough
+format = "openai_chat"
+base_url = "https://api.openai.com"
+api_key = "sk-replace-with-your-openai-key"
+models = ["gpt-4o", "gpt-4o-mini"]
+priority = 10
+proxy_enabled = true
+
+[[upstreams]]
+id = "anthropic-primary"
+name = "Anthropic Primary"
+format = "anthropic_messages"
+base_url = "https://api.anthropic.com"
+api_key = "sk-ant-replace-with-your-anthropic-key"
+models = ["claude-sonnet-4-5"]
+priority = 10
+
+[upstreams.model_mapping]
+"claude-sonnet" = "claude-sonnet-4-5"

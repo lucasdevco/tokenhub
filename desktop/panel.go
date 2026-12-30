@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/lucasdevco/tokenhub/internal/service"
+	"github.com/lucasdevco/tokenhub/internal/bootstrap/local"
 )
 
 // Small geometric icons share a stroke and take their color from the theme.
@@ -208,14 +208,14 @@ func (a *app) loadSelections() {
 	catalog, err := a.manager.ReadProviders()
 	a.selectionError = ""
 	if err != nil {
-		a.catalog = service.ProviderCatalog{}
+		a.catalog = local.ProviderCatalog{}
 		a.selectionError = tr("Could not read providers and accounts. Check your settings.")
 		return
 	}
 	a.catalog = catalog
 }
 
-func (a *app) changeProvider(change service.ProviderChange) {
+func (a *app) changeProvider(change local.ProviderChange) {
 	change.Version = a.catalog.Version
 	action := "provider"
 	if change.Action == "account" {
@@ -228,7 +228,7 @@ func (a *app) changeProvider(change service.ProviderChange) {
 }
 
 func (a *app) selectionRow(c *ui.Context) {
-	var current service.ProviderView
+	var current local.ProviderView
 	for _, provider := range a.catalog.Services {
 		if provider.ID == a.catalog.Active {
 			current = provider
@@ -247,7 +247,7 @@ func (a *app) selectionRow(c *ui.Context) {
 			}
 			for _, provider := range a.catalog.Services {
 				if m.Item(provider.Name).Checked(provider.ID == a.catalog.Active).Chosen() && provider.ID != a.catalog.Active {
-					a.changeProvider(service.ProviderChange{Action: "select", Provider: provider.ID})
+					a.changeProvider(local.ProviderChange{Action: "select", Provider: provider.ID})
 				}
 			}
 			m.Separator()
@@ -272,7 +272,7 @@ func (a *app) selectionRow(c *ui.Context) {
 			}
 			for _, account := range current.Accounts {
 				if m.Item(account.Name).Checked(account.ID == current.Active).Chosen() && account.ID != current.Active {
-					a.changeProvider(service.ProviderChange{Action: "account", Provider: current.ID, Account: account.ID})
+					a.changeProvider(local.ProviderChange{Action: "account", Provider: current.ID, Account: account.ID})
 				}
 			}
 			m.Separator()

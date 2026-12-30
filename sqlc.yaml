@@ -1,10 +1,146 @@
 version: "2"
 sql:
   - engine: sqlite
-    schema: internal/database/sql/schema.sql
-    queries: internal/database/sql/queries.sql
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/infra/db/internal/store/sqlite/queries.sql
     gen:
       go:
-        package: queries
-        out: internal/database/queries
+        package: sqlite
+        out: internal/infra/db/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/infra/db/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/infra/db/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/routing/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/routing/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/routing/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/routing/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/billing/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/billing/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/billing/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/billing/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/audit/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/audit/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/audit/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/audit/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/auth/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/auth/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/auth/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/auth/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/usecase/commerce/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/usecase/commerce/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/usecase/commerce/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/usecase/commerce/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/infra/cache/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/infra/cache/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/infra/cache/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/infra/cache/internal/store/postgres
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/infra/db/migrations/sqlite
+    queries: internal/obslog/internal/store/sqlite/queries.sql
+    gen:
+      go:
+        package: sqlite
+        out: internal/obslog/internal/store/sqlite
+        sql_package: "database/sql"
+        emit_empty_slices: true
+  - engine: postgresql
+    schema: internal/infra/db/migrations/postgres
+    queries: internal/obslog/internal/store/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: internal/obslog/internal/store/postgres
+        sql_package: "database/sql"
         emit_empty_slices: true

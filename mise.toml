@@ -7,7 +7,9 @@ node = "24.14.1"
 [tasks."install:web"]
 description = "Install frontend dependencies from the lockfile"
 env = { CI = "true" }
-run = "pnpm --dir web install --frozen-lockfile"
+sources = ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "web/package.json"]
+outputs = ["node_modules/.modules.yaml"]
+run = "pnpm install --frozen-lockfile && touch node_modules/.modules.yaml"
 
 [tasks.setup]
 description = "Download Go and frontend dependencies"
@@ -18,17 +20,48 @@ run = [
 ]
 
 [tasks."build:web"]
-description = "Build the embedded React frontend"
+description = "Build both embedded React frontends with Turborepo cache"
 depends = ["install:web"]
 run = "pnpm --dir web build"
 
+[tasks."build:web:local"]
+description = "Build the local embedded React frontend with Turborepo cache"
+depends = ["install:web"]
+run = "pnpm exec turbo run build:local"
+
+[tasks."build:web:server"]
+description = "Build the server embedded React frontend with Turborepo cache"
+depends = ["install:web"]
+run = "pnpm exec turbo run build:server"
+
 [tasks.build]
-description = "Build the CLI, desktop app, and installer with the embedded frontend"
+description = "Build the CLI, server, desktop app, and installer with embedded frontends"
 depends = ["build:web", "desktop"]
 run = """
 mkdir -p build
-go build -trimpath -o build/tokenhub ./cmd/tokenhub
+VERSION="$(git describe --tags --exact-match 2>/dev/null || echo 0.1.2)"
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+LDFLAGS="-X github.com/lucasdevco/tokenhub/internal/bootstrap/local.DefaultDataDirName=.tokenhub -X github.com/lucasdevco/tokenhub/internal/bootstrap/server.DefaultDataDirName=.tokenhub -X github.com/lucasdevco/tokenhub/internal/infra/logging.DefaultLogColor=false -X github.com/lucasdevco/tokenhub/internal/infra/buildinfo.Version=${VERSION} -X github.com/lucasdevco/tokenhub/internal/infra/buildinfo.Commit=${COMMIT} -X github.com/lucasdevco/tokenhub/internal/infra/buildinfo.BuildTime=${BUILD_TIME}"
+go build -trimpath -ldflags "${LDFLAGS}" -o build/tokenhub ./cmd/tokenhub
+go build -trimpath -ldflags "${LDFLAGS}" -o build/tokenhub-server ./cmd/tokenhub-server
 """
+
+[tasks."build:server"]
+description = "Build the multi-tenant server binary with the embedded server frontend"
+depends = ["build:web"]
+run = """
+mkdir -p build
+VERSION="$(git describe --tags --exact-match 2>/dev/null || echo 0.1.2)"
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+LDFLAGS="-X github.com/lucasdevco/tokenhub/internal/bootstrap/local.DefaultDataDirName=.tokenhub -X github.com/lucasdevco/tokenhub/internal/bootstrap/server.DefaultDataDirName=.tokenhub -X github.com/lucasdevco/tokenhub/internal/infra/logging.DefaultLogColor=false -X github.com/lucasdevco/tokenhub/internal/infra/buildinfo.Version=${VERSION} -X github.com/lucasdevco/tokenhub/internal/infra/buildinfo.Commit=${COMMIT} -X github.com/lucasdevco/tokenhub/internal/infra/buildinfo.BuildTime=${BUILD_TIME}"
+go build -trimpath -ldflags "${LDFLAGS}" -o build/tokenhub-server ./cmd/tokenhub-server
+"""
+
+[tasks."check:arch"]
+description = "Verify compile-time package boundaries, AST invariants, and dual-DB schema symmetry"
+run = "go run ./scripts/archcheck"
 
 [tasks.desktop]
 description = "Package the macOS menu-bar app and disk image"
@@ -41,20 +74,33 @@ description = "Start Vite with hot reload (run dev:desktop in another terminal)"
 depends = ["install:web"]
 run = "pnpm --dir web dev"
 
+[tasks."dev:local"]
+description = "Run the local observer CLI in zero-config dev mode (~/.tokenhub-dev/config.toml)"
+depends = ["build:web:local"]
+run = "go run ./cmd/tokenhub"
+
+[tasks."dev:server"]
+description = "Run the multi-tenant server gateway in zero-config dev mode (~/.tokenhub-dev/)"
+depends = ["build:web:server"]
+run = "go run ./cmd/tokenhub-server"
+
 [tasks."dev:desktop"]
 description = "Run the native menu-bar shell without packaging the macOS app"
-depends = ["build:web"]
+depends = ["build:web:local"]
 dir = "desktop"
 run = "go run ."
 
 [tasks.test]
-description = "Run Go and frontend regression tests"
+description = "Run Go, desktop, architecture gate, and frontend regression tests"
 depends = ["build:web"]
 run = [
-  "go test ./...",
+  "go vet ./...",
+  "go test -race ./...",
+  "cd desktop && go test ./...",
+  "go run ./scripts/archcheck",
   "pnpm --dir web test",
 ]
 
 [tasks."generate:sql"]
-description = "Generate typed SQLite queries with the pinned sqlc version"
+description = "Generate typed SQLite and PostgreSQL queries with the pinned sqlc version"
 run = "go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate"

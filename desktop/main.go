@@ -11,22 +11,22 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/lucasdevco/tokenhub/internal/management"
-	"github.com/lucasdevco/tokenhub/internal/service"
+	"github.com/lucasdevco/tokenhub/internal/bootstrap/local"
 )
 
 type app struct {
-	manager        *service.Manager
-	server         *management.Server
+	manager        *local.Manager
+	server         *local.InspectorServer
 	tray           *mygo.Tray
 	panel          *mygo.Window
-	status         service.Status
-	catalog        service.ProviderCatalog
+	status         local.Status
+	catalog        local.ProviderCatalog
 	selectionError string
 	busy           atomic.Bool
 	actionName     string
@@ -135,7 +135,7 @@ func (a *app) toggle() {
 }
 
 func (a *app) ready() {
-	server, err := management.New(a.manager, management.Options{
+	server, err := local.NewInspectorServer(a.manager, local.InspectorOptions{
 		Address:        listenAddress,
 		SetOpenAtLogin: mygo.App.SetOpenAtLogin,
 		GetOpenAtLogin: mygo.App.OpenAtLogin,
@@ -236,12 +236,32 @@ func trayIcon() []byte {
 
 var listenAddress string
 
-func main() {
-	base, err := os.UserHomeDir()
+func isPackagedAppBundle() bool {
+	exe, err := os.Executable()
 	if err != nil {
-		log.Fatal(err)
+		return false
 	}
-	filename := flag.String("config", filepath.Join(base, ".tokenhub", "config.yaml"), "configuration file")
+	return strings.Contains(filepath.ToSlash(exe), ".app/Contents/MacOS/")
+}
+
+func defaultConfigPath() string {
+	if info, err := os.Stat("config.toml"); err == nil && !info.IsDir() {
+		if abs, err := filepath.Abs("config.toml"); err == nil {
+			return abs
+		}
+		return "config.toml"
+	}
+	if local.DefaultDataDirName == ".tokenhub" || isPackagedAppBundle() {
+		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+			return filepath.Join(home, ".tokenhub", "config.toml")
+		}
+		return filepath.Join(".tokenhub", "config.toml")
+	}
+	return local.DefaultConfigPath()
+}
+
+func main() {
+	filename := flag.String("config", defaultConfigPath(), "configuration file")
 	flag.StringVar(&listenAddress, "listen", "127.0.0.1:5602", "loopback management address")
 	flag.Parse()
 	mygo.App.SetName("TokenHub")
@@ -249,13 +269,13 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	programLog, err := service.OpenProgramLog(*filename)
+	programLog, err := local.OpenProgramLog(*filename)
 	if err != nil {
 		log.Printf(tr("Could not save application log: %v"), err)
 	} else {
 		defer programLog.Close()
 	}
-	manager, err := service.NewManager(*filename)
+	manager, err := local.NewManager(*filename)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 import React from "react";
-import { initializeLocale } from "./i18n";
+import { initializeLocale } from "@/lib/i18n";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { createAppRouter } from "./router";

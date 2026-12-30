@@ -131,7 +131,7 @@ function files(directory) {
 
 function main() {
   const root = fileURLToPath(new URL("../../", import.meta.url));
-  const directory = path.join(root, "internal/i18n");
+  const directory = path.join(root, "internal/infra/i18n");
   const catalog = JSON.parse(
     readFileSync(path.join(directory, "catalog.json"), "utf8"),
   );

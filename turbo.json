@@ -1,0 +1,61 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "i18n:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!src/**/*.test.ts",
+        "!src/**/*.test.tsx",
+        "$TURBO_ROOT$/internal/infra/i18n/**",
+        "$TURBO_ROOT$/desktop/**/*.go",
+        "!$TURBO_ROOT$/desktop/**/*_test.go"
+      ],
+      "outputs": []
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internal/infra/i18n/**"
+      ],
+      "outputs": []
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": []
+    },
+    "build:local": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!src/**/*.test.ts",
+        "!src/**/*.test.tsx",
+        "$TURBO_ROOT$/internal/infra/i18n/**"
+      ],
+      "outputs": ["localdist/dist/**"]
+    },
+    "build:server": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!src/**/*.test.ts",
+        "!src/**/*.test.tsx",
+        "$TURBO_ROOT$/internal/infra/i18n/**"
+      ],
+      "outputs": ["serverdist/dist/**"]
+    },
+    "bundle:check": {
+      "dependsOn": ["build:local", "build:server"],
+      "inputs": [
+        "scripts/check-bundle.mjs",
+        "localdist/dist/**",
+        "serverdist/dist/**"
+      ],
+      "outputs": []
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/internal/infra/i18n/**"
+      ],
+      "outputs": []
+    }
+  }
+}

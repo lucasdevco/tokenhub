@@ -3,7 +3,7 @@ package main
 import (
 	"sync/atomic"
 
-	"github.com/lucasdevco/tokenhub/internal/i18n"
+	"github.com/lucasdevco/tokenhub/internal/infra/i18n"
 )
 
 var language atomic.Value

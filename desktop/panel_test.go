@@ -9,17 +9,17 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/lucasdevco/tokenhub/internal/service"
+	"github.com/lucasdevco/tokenhub/internal/bootstrap/local"
 )
 
 func TestPanelMenusAndStates(t *testing.T) {
 	language.Store("zh-CN")
 	t.Cleanup(func() { language.Store("en") })
 	a := &app{
-		status: service.Status{State: "running", Address: "http://127.0.0.1:5601", ActiveProvider: "OpenRouter"},
-		catalog: service.ProviderCatalog{Active: "router", Services: []service.ProviderView{
-			{ID: "anthropic", Name: "Anthropic", Active: "company", Accounts: []service.ProviderAccount{{ID: "company", Name: "公司"}}},
-			{ID: "router", Name: "OpenRouter", Active: "personal", Accounts: []service.ProviderAccount{{ID: "personal", Name: "个人"}, {ID: "work", Name: "工作"}}},
+		status: local.Status{State: "running", Address: "http://127.0.0.1:5601", ActiveProvider: "OpenRouter"},
+		catalog: local.ProviderCatalog{Active: "router", Services: []local.ProviderView{
+			{ID: "anthropic", Name: "Anthropic", Active: "company", Accounts: []local.ProviderAccount{{ID: "company", Name: "公司"}}},
+			{ID: "router", Name: "OpenRouter", Active: "personal", Accounts: []local.ProviderAccount{{ID: "personal", Name: "个人"}, {ID: "work", Name: "工作"}}},
 		}},
 	}
 	tt := ui.NewTester(a.view, 360, a.panelHeight())
@@ -130,7 +130,7 @@ func TestPanelMenusAndStates(t *testing.T) {
 			t.Fatalf("long selection overflows: %+v", box)
 		}
 	}
-	a.status = service.Status{State: "stopped"}
+	a.status = local.Status{State: "stopped"}
 	tt.SetSize(360, a.panelHeight())
 	tt.Frame()
 	if !tt.HasText("启动服务") || tt.HasText("停止服务") {
@@ -141,11 +141,11 @@ func TestPanelMenusAndStates(t *testing.T) {
 func TestLoadPanelSelections(t *testing.T) {
 	language.Store("zh-CN")
 	t.Cleanup(func() { language.Store("en") })
-	manager, err := service.NewManager(filepath.Join(t.TempDir(), "config.yaml"))
+	manager, err := local.NewManager(filepath.Join(t.TempDir(), "config.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Save([]byte("server: {host: 127.0.0.1, port: 5601}\nproviders:\n  Zebra:\n    base_url: https://example.com\n  Alpha:\n    base_url: https://example.org\nactive_provider: Alpha\n")); err != nil {
+	if err := manager.Save([]byte("active_provider = \"Alpha\"\n[server]\nhost = \"127.0.0.1\"\nport = 5601\n[providers.Zebra]\nbase_url = \"https://example.com\"\n[providers.Alpha]\nbase_url = \"https://example.org\"\n")); err != nil {
 		t.Fatal(err)
 	}
 	a := &app{manager: manager}

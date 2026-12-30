@@ -1,4 +1,4 @@
-import { t } from "../../i18n";
+import { t } from "@/lib/i18n";
 import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
