@@ -1,9 +1,9 @@
 CREATE TABLE IF NOT EXISTS billing_model_prices (
     model TEXT NOT NULL,
     version BIGINT NOT NULL,
-    spec_json TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1,
     created_at BIGINT NOT NULL,
+    spec_json TEXT NOT NULL,
     PRIMARY KEY (model, version)
 );
 
@@ -20,13 +20,13 @@ CREATE TABLE IF NOT EXISTS billing_wallets (
 CREATE TABLE IF NOT EXISTS billing_subscriptions (
     id TEXT PRIMARY KEY,
     tenant_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
     plan_code TEXT NOT NULL,
     period_quota_units BIGINT NOT NULL,
     used_units BIGINT NOT NULL DEFAULT 0,
     reserved_units BIGINT NOT NULL DEFAULT 0,
     period_start BIGINT NOT NULL,
     period_end BIGINT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active',
     updated_at BIGINT NOT NULL
 );
 
@@ -36,20 +36,20 @@ CREATE INDEX IF NOT EXISTS idx_billing_subscriptions_tenant_active
 CREATE TABLE IF NOT EXISTS billing_reservations (
     id TEXT PRIMARY KEY,
     request_id TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL,
     tenant_id TEXT NOT NULL,
     model TEXT NOT NULL,
-    pricing_version BIGINT NOT NULL,
-    pricing_snapshot_json TEXT NOT NULL,
-    subscription_id TEXT NOT NULL DEFAULT '',
+    owner_instance_id TEXT NOT NULL,
     reserved_sub_units BIGINT NOT NULL DEFAULT 0,
     reserved_wallet_units BIGINT NOT NULL DEFAULT 0,
-    status TEXT NOT NULL,
-    owner_instance_id TEXT NOT NULL,
-    hard_deadline_at BIGINT NOT NULL,
-    usage_snapshot_json TEXT NOT NULL DEFAULT '',
     partial_stream INTEGER NOT NULL DEFAULT 0,
+    hard_deadline_at BIGINT NOT NULL,
     created_at BIGINT NOT NULL,
-    updated_at BIGINT NOT NULL
+    updated_at BIGINT NOT NULL,
+    subscription_id TEXT NOT NULL DEFAULT '',
+    pricing_version BIGINT NOT NULL,
+    usage_snapshot_json TEXT NOT NULL DEFAULT '',
+    pricing_snapshot_json TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_billing_reservations_open
@@ -57,17 +57,17 @@ CREATE INDEX IF NOT EXISTS idx_billing_reservations_open
 
 CREATE TABLE IF NOT EXISTS billing_ledger_entries (
     id TEXT PRIMARY KEY,
-    request_id TEXT NOT NULL,
-    reservation_id TEXT NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
     tenant_id TEXT NOT NULL,
     entry_type TEXT NOT NULL,
     amount_units BIGINT NOT NULL,
-    pricing_version BIGINT NOT NULL DEFAULT 0,
     model TEXT NOT NULL DEFAULT '',
+    request_id TEXT NOT NULL,
     partial_stream INTEGER NOT NULL DEFAULT 0,
     saturated INTEGER NOT NULL DEFAULT 0,
+    reservation_id TEXT NOT NULL DEFAULT '',
+    pricing_version BIGINT NOT NULL DEFAULT 0,
     meta_json TEXT NOT NULL DEFAULT '{}',
-    created_at BIGINT NOT NULL,
     UNIQUE (request_id, entry_type)
 );
 

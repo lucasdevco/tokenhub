@@ -21,7 +21,7 @@ func (q *Queries) DeactivateModelPrices(ctx context.Context, model string) error
 }
 
 const getActiveSubscriptionForTenant = `-- name: GetActiveSubscriptionForTenant :one
-SELECT id, tenant_id, plan_code, period_quota_units, used_units, reserved_units, period_start, period_end, status, updated_at
+SELECT id, tenant_id, status, plan_code, period_quota_units, used_units, reserved_units, period_start, period_end, updated_at
 FROM billing_subscriptions
 WHERE tenant_id = ? AND status = 'active' AND period_start <= ? AND period_end > ?
 ORDER BY period_end ASC
@@ -40,13 +40,13 @@ func (q *Queries) GetActiveSubscriptionForTenant(ctx context.Context, arg GetAct
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
+		&i.Status,
 		&i.PlanCode,
 		&i.PeriodQuotaUnits,
 		&i.UsedUnits,
 		&i.ReservedUnits,
 		&i.PeriodStart,
 		&i.PeriodEnd,
-		&i.Status,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -66,10 +66,10 @@ func (q *Queries) GetLatestModelPriceVersion(ctx context.Context, model string) 
 }
 
 const getReservationByID = `-- name: GetReservationByID :one
-SELECT id, request_id, tenant_id, model, pricing_version, pricing_snapshot_json,
-       subscription_id, reserved_sub_units, reserved_wallet_units,
-       status, owner_instance_id, hard_deadline_at, usage_snapshot_json, partial_stream,
-       created_at, updated_at
+SELECT id, request_id, status, tenant_id, model, owner_instance_id,
+       reserved_sub_units, reserved_wallet_units, partial_stream, hard_deadline_at,
+       created_at, updated_at, subscription_id, pricing_version,
+       usage_snapshot_json, pricing_snapshot_json
 FROM billing_reservations
 WHERE id = ?
 `
@@ -80,26 +80,26 @@ func (q *Queries) GetReservationByID(ctx context.Context, id string) (BillingRes
 	err := row.Scan(
 		&i.ID,
 		&i.RequestID,
+		&i.Status,
 		&i.TenantID,
 		&i.Model,
-		&i.PricingVersion,
-		&i.PricingSnapshotJson,
-		&i.SubscriptionID,
+		&i.OwnerInstanceID,
 		&i.ReservedSubUnits,
 		&i.ReservedWalletUnits,
-		&i.Status,
-		&i.OwnerInstanceID,
-		&i.HardDeadlineAt,
-		&i.UsageSnapshotJson,
 		&i.PartialStream,
+		&i.HardDeadlineAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SubscriptionID,
+		&i.PricingVersion,
+		&i.UsageSnapshotJson,
+		&i.PricingSnapshotJson,
 	)
 	return i, err
 }
 
 const getSubscriptionByID = `-- name: GetSubscriptionByID :one
-SELECT id, tenant_id, plan_code, period_quota_units, used_units, reserved_units, period_start, period_end, status, updated_at
+SELECT id, tenant_id, status, plan_code, period_quota_units, used_units, reserved_units, period_start, period_end, updated_at
 FROM billing_subscriptions
 WHERE id = ?
 `
@@ -110,13 +110,13 @@ func (q *Queries) GetSubscriptionByID(ctx context.Context, id string) (BillingSu
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
+		&i.Status,
 		&i.PlanCode,
 		&i.PeriodQuotaUnits,
 		&i.UsedUnits,
 		&i.ReservedUnits,
 		&i.PeriodStart,
 		&i.PeriodEnd,
-		&i.Status,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -252,7 +252,7 @@ func (q *Queries) InsertReservation(ctx context.Context, arg InsertReservationPa
 }
 
 const listActiveModelPrices = `-- name: ListActiveModelPrices :many
-SELECT model, version, spec_json, active, created_at
+SELECT model, version, active, created_at, spec_json
 FROM billing_model_prices
 WHERE active = 1
 ORDER BY model ASC
@@ -270,9 +270,9 @@ func (q *Queries) ListActiveModelPrices(ctx context.Context) ([]BillingModelPric
 		if err := rows.Scan(
 			&i.Model,
 			&i.Version,
-			&i.SpecJson,
 			&i.Active,
 			&i.CreatedAt,
+			&i.SpecJson,
 		); err != nil {
 			return nil, err
 		}
@@ -288,7 +288,7 @@ func (q *Queries) ListActiveModelPrices(ctx context.Context) ([]BillingModelPric
 }
 
 const listExpiredSubscriptions = `-- name: ListExpiredSubscriptions :many
-SELECT id, tenant_id, plan_code, period_quota_units, used_units, reserved_units, period_start, period_end, status, updated_at
+SELECT id, tenant_id, status, plan_code, period_quota_units, used_units, reserved_units, period_start, period_end, updated_at
 FROM billing_subscriptions
 WHERE status = 'active' AND period_end <= ?
 ORDER BY period_end ASC
@@ -312,13 +312,13 @@ func (q *Queries) ListExpiredSubscriptions(ctx context.Context, arg ListExpiredS
 		if err := rows.Scan(
 			&i.ID,
 			&i.TenantID,
+			&i.Status,
 			&i.PlanCode,
 			&i.PeriodQuotaUnits,
 			&i.UsedUnits,
 			&i.ReservedUnits,
 			&i.PeriodStart,
 			&i.PeriodEnd,
-			&i.Status,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -335,8 +335,9 @@ func (q *Queries) ListExpiredSubscriptions(ctx context.Context, arg ListExpiredS
 }
 
 const listLedgerEntriesByRequest = `-- name: ListLedgerEntriesByRequest :many
-SELECT id, request_id, reservation_id, tenant_id, entry_type, amount_units,
-       pricing_version, model, partial_stream, saturated, meta_json, created_at
+SELECT id, created_at, tenant_id, entry_type, amount_units,
+       model, request_id, partial_stream, saturated, reservation_id,
+       pricing_version, meta_json
 FROM billing_ledger_entries
 WHERE request_id = ?
 ORDER BY created_at ASC, id ASC
@@ -353,17 +354,17 @@ func (q *Queries) ListLedgerEntriesByRequest(ctx context.Context, requestID stri
 		var i BillingLedgerEntry
 		if err := rows.Scan(
 			&i.ID,
-			&i.RequestID,
-			&i.ReservationID,
+			&i.CreatedAt,
 			&i.TenantID,
 			&i.EntryType,
 			&i.AmountUnits,
-			&i.PricingVersion,
 			&i.Model,
+			&i.RequestID,
 			&i.PartialStream,
 			&i.Saturated,
+			&i.ReservationID,
+			&i.PricingVersion,
 			&i.MetaJson,
-			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -379,8 +380,9 @@ func (q *Queries) ListLedgerEntriesByRequest(ctx context.Context, requestID stri
 }
 
 const listLedgerEntriesByTenant = `-- name: ListLedgerEntriesByTenant :many
-SELECT id, request_id, reservation_id, tenant_id, entry_type, amount_units,
-       pricing_version, model, partial_stream, saturated, meta_json, created_at
+SELECT id, created_at, tenant_id, entry_type, amount_units,
+       model, request_id, partial_stream, saturated, reservation_id,
+       pricing_version, meta_json
 FROM billing_ledger_entries
 WHERE tenant_id = ?
 ORDER BY created_at DESC, id DESC
@@ -403,17 +405,17 @@ func (q *Queries) ListLedgerEntriesByTenant(ctx context.Context, arg ListLedgerE
 		var i BillingLedgerEntry
 		if err := rows.Scan(
 			&i.ID,
-			&i.RequestID,
-			&i.ReservationID,
+			&i.CreatedAt,
 			&i.TenantID,
 			&i.EntryType,
 			&i.AmountUnits,
-			&i.PricingVersion,
 			&i.Model,
+			&i.RequestID,
 			&i.PartialStream,
 			&i.Saturated,
+			&i.ReservationID,
+			&i.PricingVersion,
 			&i.MetaJson,
-			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -429,10 +431,10 @@ func (q *Queries) ListLedgerEntriesByTenant(ctx context.Context, arg ListLedgerE
 }
 
 const listStaleReservations = `-- name: ListStaleReservations :many
-SELECT r.id, r.request_id, r.tenant_id, r.model, r.pricing_version, r.pricing_snapshot_json,
-       r.subscription_id, r.reserved_sub_units, r.reserved_wallet_units,
-       r.status, r.owner_instance_id, r.hard_deadline_at, r.usage_snapshot_json, r.partial_stream,
-       r.created_at, r.updated_at
+SELECT r.id, r.request_id, r.status, r.tenant_id, r.model, r.owner_instance_id,
+       r.reserved_sub_units, r.reserved_wallet_units, r.partial_stream, r.hard_deadline_at,
+       r.created_at, r.updated_at, r.subscription_id, r.pricing_version,
+       r.usage_snapshot_json, r.pricing_snapshot_json
 FROM billing_reservations r
 LEFT JOIN instance_heartbeats h ON h.instance_id = r.owner_instance_id
 WHERE r.status IN ('reserved', 'settling')
@@ -463,20 +465,20 @@ func (q *Queries) ListStaleReservations(ctx context.Context, arg ListStaleReserv
 		if err := rows.Scan(
 			&i.ID,
 			&i.RequestID,
+			&i.Status,
 			&i.TenantID,
 			&i.Model,
-			&i.PricingVersion,
-			&i.PricingSnapshotJson,
-			&i.SubscriptionID,
+			&i.OwnerInstanceID,
 			&i.ReservedSubUnits,
 			&i.ReservedWalletUnits,
-			&i.Status,
-			&i.OwnerInstanceID,
-			&i.HardDeadlineAt,
-			&i.UsageSnapshotJson,
 			&i.PartialStream,
+			&i.HardDeadlineAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.SubscriptionID,
+			&i.PricingVersion,
+			&i.UsageSnapshotJson,
+			&i.PricingSnapshotJson,
 		); err != nil {
 			return nil, err
 		}

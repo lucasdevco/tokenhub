@@ -7,8 +7,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
 ON CONFLICT (payment_provider, external_order_id) DO NOTHING;
 
 -- name: GetOrderByExternal :one
-SELECT id, tenant_id, payment_provider, external_order_id, order_type,
-       amount_units, plan_code, period_days, status, paid_at, created_at, updated_at
+SELECT id, status, tenant_id, order_type, amount_units, paid_at,
+       payment_provider, external_order_id, plan_code, period_days, created_at, updated_at
 FROM commerce_payment_orders
 WHERE payment_provider = ? AND external_order_id = ?;
 
@@ -20,8 +20,8 @@ WHERE payment_provider = sqlc.arg(payment_provider)
   AND status = 'pending';
 
 -- name: ListOrdersByTenant :many
-SELECT id, tenant_id, payment_provider, external_order_id, order_type,
-       amount_units, plan_code, period_days, status, paid_at, created_at, updated_at
+SELECT id, status, tenant_id, order_type, amount_units, paid_at,
+       payment_provider, external_order_id, plan_code, period_days, created_at, updated_at
 FROM commerce_payment_orders
 WHERE tenant_id = ?
 ORDER BY created_at DESC, id DESC

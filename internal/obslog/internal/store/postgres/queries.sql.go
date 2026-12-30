@@ -99,12 +99,12 @@ func (q *Queries) DeleteObsRequestPayload(ctx context.Context, requestID string)
 }
 
 const getObsRequestLog = `-- name: GetObsRequestLog :one
-SELECT request_id, trace_id, tenant_id, token_id, channel_id, channel_name,
-       protocol, model, upstream_model, method, path, status_code,
-       streamed, partial_stream, attempt_count,
+SELECT request_id, started_at, status_code, model, channel_name,
+       duration_ms, ttft_ms, attempt_count, error_message,
+       protocol, upstream_model, method, path, streamed, partial_stream,
        input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-       ttft_ms, duration_ms, error_message, payload_state, archive_key, archived_at,
-       started_at, completed_at
+       tenant_id, token_id, channel_id, trace_id,
+       payload_state, archive_key, archived_at, completed_at
 FROM obs_request_logs
 WHERE request_id = $1
 `
@@ -114,32 +114,32 @@ func (q *Queries) GetObsRequestLog(ctx context.Context, requestID string) (ObsRe
 	var i ObsRequestLog
 	err := row.Scan(
 		&i.RequestID,
-		&i.TraceID,
-		&i.TenantID,
-		&i.TokenID,
-		&i.ChannelID,
-		&i.ChannelName,
-		&i.Protocol,
+		&i.StartedAt,
+		&i.StatusCode,
 		&i.Model,
+		&i.ChannelName,
+		&i.DurationMs,
+		&i.TtftMs,
+		&i.AttemptCount,
+		&i.ErrorMessage,
+		&i.Protocol,
 		&i.UpstreamModel,
 		&i.Method,
 		&i.Path,
-		&i.StatusCode,
 		&i.Streamed,
 		&i.PartialStream,
-		&i.AttemptCount,
 		&i.InputTokens,
 		&i.OutputTokens,
 		&i.CacheReadTokens,
 		&i.CacheWriteTokens,
 		&i.ReasoningTokens,
-		&i.TtftMs,
-		&i.DurationMs,
-		&i.ErrorMessage,
+		&i.TenantID,
+		&i.TokenID,
+		&i.ChannelID,
+		&i.TraceID,
 		&i.PayloadState,
 		&i.ArchiveKey,
 		&i.ArchivedAt,
-		&i.StartedAt,
 		&i.CompletedAt,
 	)
 	return i, err
@@ -166,8 +166,8 @@ func (q *Queries) GetObsRequestLogsStats(ctx context.Context, tenantID string) (
 }
 
 const getObsRequestPayload = `-- name: GetObsRequestPayload :one
-SELECT request_id, request_headers_json, request_body,
-       response_headers_json, response_body, attempts_json, created_at
+SELECT request_id, created_at, attempts_json,
+       request_body, response_body, request_headers_json, response_headers_json
 FROM obs_request_payloads
 WHERE request_id = $1
 `
@@ -177,12 +177,12 @@ func (q *Queries) GetObsRequestPayload(ctx context.Context, requestID string) (O
 	var i ObsRequestPayload
 	err := row.Scan(
 		&i.RequestID,
-		&i.RequestHeadersJson,
-		&i.RequestBody,
-		&i.ResponseHeadersJson,
-		&i.ResponseBody,
-		&i.AttemptsJson,
 		&i.CreatedAt,
+		&i.AttemptsJson,
+		&i.RequestBody,
+		&i.ResponseBody,
+		&i.RequestHeadersJson,
+		&i.ResponseHeadersJson,
 	)
 	return i, err
 }
@@ -425,12 +425,12 @@ func (q *Queries) ListObsRequestLogBuckets(ctx context.Context, arg ListObsReque
 }
 
 const listObsRequestLogs = `-- name: ListObsRequestLogs :many
-SELECT request_id, trace_id, tenant_id, token_id, channel_id, channel_name,
-       protocol, model, upstream_model, method, path, status_code,
-       streamed, partial_stream, attempt_count,
+SELECT request_id, started_at, status_code, model, channel_name,
+       duration_ms, ttft_ms, attempt_count, error_message,
+       protocol, upstream_model, method, path, streamed, partial_stream,
        input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-       ttft_ms, duration_ms, error_message, payload_state, archive_key, archived_at,
-       started_at, completed_at
+       tenant_id, token_id, channel_id, trace_id,
+       payload_state, archive_key, archived_at, completed_at
 FROM obs_request_logs
 WHERE ($1::TEXT = '' OR tenant_id = $1::TEXT)
   AND ($2::TEXT = '' OR model = $2::TEXT)
@@ -465,32 +465,32 @@ func (q *Queries) ListObsRequestLogs(ctx context.Context, arg ListObsRequestLogs
 		var i ObsRequestLog
 		if err := rows.Scan(
 			&i.RequestID,
-			&i.TraceID,
-			&i.TenantID,
-			&i.TokenID,
-			&i.ChannelID,
-			&i.ChannelName,
-			&i.Protocol,
+			&i.StartedAt,
+			&i.StatusCode,
 			&i.Model,
+			&i.ChannelName,
+			&i.DurationMs,
+			&i.TtftMs,
+			&i.AttemptCount,
+			&i.ErrorMessage,
+			&i.Protocol,
 			&i.UpstreamModel,
 			&i.Method,
 			&i.Path,
-			&i.StatusCode,
 			&i.Streamed,
 			&i.PartialStream,
-			&i.AttemptCount,
 			&i.InputTokens,
 			&i.OutputTokens,
 			&i.CacheReadTokens,
 			&i.CacheWriteTokens,
 			&i.ReasoningTokens,
-			&i.TtftMs,
-			&i.DurationMs,
-			&i.ErrorMessage,
+			&i.TenantID,
+			&i.TokenID,
+			&i.ChannelID,
+			&i.TraceID,
 			&i.PayloadState,
 			&i.ArchiveKey,
 			&i.ArchivedAt,
-			&i.StartedAt,
 			&i.CompletedAt,
 		); err != nil {
 			return nil, err

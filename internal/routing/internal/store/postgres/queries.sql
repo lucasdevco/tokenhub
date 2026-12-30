@@ -16,12 +16,12 @@ ON CONFLICT (id) DO UPDATE SET
 DELETE FROM routing_groups WHERE id = $1;
 
 -- name: ListChannels :many
-SELECT id, name, format, base_url, auth_header, group_id, priority, weight, enabled, proxy_enabled, models_json, model_mapping_json, extra_headers_json, updated_at
+SELECT id, name, enabled, group_id, format, base_url, priority, weight, proxy_enabled, auth_header, models_json, model_mapping_json, extra_headers_json, updated_at
 FROM routing_channels
 ORDER BY priority DESC, id ASC;
 
 -- name: GetChannel :one
-SELECT id, name, format, base_url, auth_header, group_id, priority, weight, enabled, proxy_enabled, models_json, model_mapping_json, extra_headers_json, updated_at
+SELECT id, name, enabled, group_id, format, base_url, priority, weight, proxy_enabled, auth_header, models_json, model_mapping_json, extra_headers_json, updated_at
 FROM routing_channels
 WHERE id = $1;
 
@@ -49,12 +49,12 @@ ON CONFLICT (id) DO UPDATE SET
 DELETE FROM routing_channels WHERE id = $1;
 
 -- name: ListChannelKeys :many
-SELECT id, channel_id, name, api_key, weight, enabled, updated_at
+SELECT id, channel_id, name, enabled, weight, updated_at, api_key
 FROM routing_channel_keys
 ORDER BY channel_id ASC, id ASC;
 
 -- name: ListChannelKeysByChannel :many
-SELECT id, channel_id, name, api_key, weight, enabled, updated_at
+SELECT id, channel_id, name, enabled, weight, updated_at, api_key
 FROM routing_channel_keys
 WHERE channel_id = $1
 ORDER BY id ASC;

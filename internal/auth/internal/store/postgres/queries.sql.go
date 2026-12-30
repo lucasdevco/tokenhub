@@ -47,9 +47,9 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 }
 
 const getAPITokenByHash = `-- name: GetAPITokenByHash :one
-SELECT id, tenant_id, user_id, name, token_prefix, token_hash, group_id,
-       allowed_models_json, allowed_ips_json, quota_limit_units, used_units,
-       expires_at, revoked_at, last_used_at, created_at, updated_at
+SELECT id, name, token_prefix, tenant_id, group_id,
+       revoked_at, expires_at, used_units, quota_limit_units, last_used_at,
+       user_id, created_at, updated_at, allowed_models_json, allowed_ips_json, token_hash
 FROM auth_api_tokens
 WHERE token_hash = $1
 `
@@ -59,29 +59,29 @@ func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash string) (Auth
 	var i AuthApiToken
 	err := row.Scan(
 		&i.ID,
-		&i.TenantID,
-		&i.UserID,
 		&i.Name,
 		&i.TokenPrefix,
-		&i.TokenHash,
+		&i.TenantID,
 		&i.GroupID,
-		&i.AllowedModelsJson,
-		&i.AllowedIpsJson,
-		&i.QuotaLimitUnits,
-		&i.UsedUnits,
-		&i.ExpiresAt,
 		&i.RevokedAt,
+		&i.ExpiresAt,
+		&i.UsedUnits,
+		&i.QuotaLimitUnits,
 		&i.LastUsedAt,
+		&i.UserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowedModelsJson,
+		&i.AllowedIpsJson,
+		&i.TokenHash,
 	)
 	return i, err
 }
 
 const getAPITokenByID = `-- name: GetAPITokenByID :one
-SELECT id, tenant_id, user_id, name, token_prefix, token_hash, group_id,
-       allowed_models_json, allowed_ips_json, quota_limit_units, used_units,
-       expires_at, revoked_at, last_used_at, created_at, updated_at
+SELECT id, name, token_prefix, tenant_id, group_id,
+       revoked_at, expires_at, used_units, quota_limit_units, last_used_at,
+       user_id, created_at, updated_at, allowed_models_json, allowed_ips_json, token_hash
 FROM auth_api_tokens
 WHERE id = $1
 `
@@ -91,27 +91,27 @@ func (q *Queries) GetAPITokenByID(ctx context.Context, id string) (AuthApiToken,
 	var i AuthApiToken
 	err := row.Scan(
 		&i.ID,
-		&i.TenantID,
-		&i.UserID,
 		&i.Name,
 		&i.TokenPrefix,
-		&i.TokenHash,
+		&i.TenantID,
 		&i.GroupID,
-		&i.AllowedModelsJson,
-		&i.AllowedIpsJson,
-		&i.QuotaLimitUnits,
-		&i.UsedUnits,
-		&i.ExpiresAt,
 		&i.RevokedAt,
+		&i.ExpiresAt,
+		&i.UsedUnits,
+		&i.QuotaLimitUnits,
 		&i.LastUsedAt,
+		&i.UserID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowedModelsJson,
+		&i.AllowedIpsJson,
+		&i.TokenHash,
 	)
 	return i, err
 }
 
 const getChallengeByID = `-- name: GetChallengeByID :one
-SELECT id, kind, user_id, payload_json, expires_at, consumed_at, created_at
+SELECT id, kind, user_id, consumed_at, expires_at, created_at, payload_json
 FROM auth_challenges
 WHERE id = $1
 `
@@ -123,10 +123,10 @@ func (q *Queries) GetChallengeByID(ctx context.Context, id string) (AuthChalleng
 		&i.ID,
 		&i.Kind,
 		&i.UserID,
-		&i.PayloadJson,
-		&i.ExpiresAt,
 		&i.ConsumedAt,
+		&i.ExpiresAt,
 		&i.CreatedAt,
+		&i.PayloadJson,
 	)
 	return i, err
 }
@@ -158,7 +158,7 @@ func (q *Queries) GetOAuthIdentity(ctx context.Context, arg GetOAuthIdentityPara
 }
 
 const getPasskeyByCredentialID = `-- name: GetPasskeyByCredentialID :one
-SELECT credential_id, user_id, name, public_key_pem, sign_count, created_at, updated_at
+SELECT credential_id, user_id, name, sign_count, created_at, updated_at, public_key_pem
 FROM auth_passkeys
 WHERE credential_id = $1
 `
@@ -170,16 +170,16 @@ func (q *Queries) GetPasskeyByCredentialID(ctx context.Context, credentialID str
 		&i.CredentialID,
 		&i.UserID,
 		&i.Name,
-		&i.PublicKeyPem,
 		&i.SignCount,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PublicKeyPem,
 	)
 	return i, err
 }
 
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT id, user_id, tenant_id, token_hash, reauth_at, expires_at, revoked_at, client_ip, user_agent, created_at, updated_at
+SELECT id, user_id, tenant_id, revoked_at, expires_at, reauth_at, client_ip, user_agent, created_at, updated_at, token_hash
 FROM auth_sessions
 WHERE id = $1
 `
@@ -191,20 +191,20 @@ func (q *Queries) GetSessionByID(ctx context.Context, id string) (AuthSession, e
 		&i.ID,
 		&i.UserID,
 		&i.TenantID,
-		&i.TokenHash,
-		&i.ReauthAt,
-		&i.ExpiresAt,
 		&i.RevokedAt,
+		&i.ExpiresAt,
+		&i.ReauthAt,
 		&i.ClientIp,
 		&i.UserAgent,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TokenHash,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, tenant_id, username, email, password_hash, role, enabled, created_at, updated_at
+SELECT id, username, role, enabled, tenant_id, email, created_at, updated_at, password_hash
 FROM auth_users
 WHERE id = $1
 `
@@ -214,20 +214,20 @@ func (q *Queries) GetUserByID(ctx context.Context, id string) (AuthUser, error) 
 	var i AuthUser
 	err := row.Scan(
 		&i.ID,
-		&i.TenantID,
 		&i.Username,
-		&i.Email,
-		&i.PasswordHash,
 		&i.Role,
 		&i.Enabled,
+		&i.TenantID,
+		&i.Email,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, tenant_id, username, email, password_hash, role, enabled, created_at, updated_at
+SELECT id, username, role, enabled, tenant_id, email, created_at, updated_at, password_hash
 FROM auth_users
 WHERE username = $1
 `
@@ -237,14 +237,14 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (AuthU
 	var i AuthUser
 	err := row.Scan(
 		&i.ID,
-		&i.TenantID,
 		&i.Username,
-		&i.Email,
-		&i.PasswordHash,
 		&i.Role,
 		&i.Enabled,
+		&i.TenantID,
+		&i.Email,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -442,9 +442,9 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 }
 
 const listAPITokensByTenant = `-- name: ListAPITokensByTenant :many
-SELECT id, tenant_id, user_id, name, token_prefix, token_hash, group_id,
-       allowed_models_json, allowed_ips_json, quota_limit_units, used_units,
-       expires_at, revoked_at, last_used_at, created_at, updated_at
+SELECT id, name, token_prefix, tenant_id, group_id,
+       revoked_at, expires_at, used_units, quota_limit_units, last_used_at,
+       user_id, created_at, updated_at, allowed_models_json, allowed_ips_json, token_hash
 FROM auth_api_tokens
 WHERE ($1::TEXT = '' OR tenant_id = $1::TEXT)
 ORDER BY created_at DESC, id DESC
@@ -461,21 +461,21 @@ func (q *Queries) ListAPITokensByTenant(ctx context.Context, tenantID string) ([
 		var i AuthApiToken
 		if err := rows.Scan(
 			&i.ID,
-			&i.TenantID,
-			&i.UserID,
 			&i.Name,
 			&i.TokenPrefix,
-			&i.TokenHash,
+			&i.TenantID,
 			&i.GroupID,
-			&i.AllowedModelsJson,
-			&i.AllowedIpsJson,
-			&i.QuotaLimitUnits,
-			&i.UsedUnits,
-			&i.ExpiresAt,
 			&i.RevokedAt,
+			&i.ExpiresAt,
+			&i.UsedUnits,
+			&i.QuotaLimitUnits,
 			&i.LastUsedAt,
+			&i.UserID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AllowedModelsJson,
+			&i.AllowedIpsJson,
+			&i.TokenHash,
 		); err != nil {
 			return nil, err
 		}
@@ -491,7 +491,7 @@ func (q *Queries) ListAPITokensByTenant(ctx context.Context, tenantID string) ([
 }
 
 const listRBACPolicies = `-- name: ListRBACPolicies :many
-SELECT role, permissions_json, updated_at
+SELECT role, updated_at, permissions_json
 FROM auth_rbac_policies
 ORDER BY role ASC
 `
@@ -505,7 +505,7 @@ func (q *Queries) ListRBACPolicies(ctx context.Context) ([]AuthRbacPolicy, error
 	items := []AuthRbacPolicy{}
 	for rows.Next() {
 		var i AuthRbacPolicy
-		if err := rows.Scan(&i.Role, &i.PermissionsJson, &i.UpdatedAt); err != nil {
+		if err := rows.Scan(&i.Role, &i.UpdatedAt, &i.PermissionsJson); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

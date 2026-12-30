@@ -37,7 +37,7 @@ func (q *Queries) DeleteGroup(ctx context.Context, id string) error {
 }
 
 const getChannel = `-- name: GetChannel :one
-SELECT id, name, format, base_url, auth_header, group_id, priority, weight, enabled, proxy_enabled, models_json, model_mapping_json, extra_headers_json, updated_at
+SELECT id, name, enabled, group_id, format, base_url, priority, weight, proxy_enabled, auth_header, models_json, model_mapping_json, extra_headers_json, updated_at
 FROM routing_channels
 WHERE id = $1
 `
@@ -48,14 +48,14 @@ func (q *Queries) GetChannel(ctx context.Context, id string) (RoutingChannel, er
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.Enabled,
+		&i.GroupID,
 		&i.Format,
 		&i.BaseUrl,
-		&i.AuthHeader,
-		&i.GroupID,
 		&i.Priority,
 		&i.Weight,
-		&i.Enabled,
 		&i.ProxyEnabled,
+		&i.AuthHeader,
 		&i.ModelsJson,
 		&i.ModelMappingJson,
 		&i.ExtraHeadersJson,
@@ -65,7 +65,7 @@ func (q *Queries) GetChannel(ctx context.Context, id string) (RoutingChannel, er
 }
 
 const listChannelKeys = `-- name: ListChannelKeys :many
-SELECT id, channel_id, name, api_key, weight, enabled, updated_at
+SELECT id, channel_id, name, enabled, weight, updated_at, api_key
 FROM routing_channel_keys
 ORDER BY channel_id ASC, id ASC
 `
@@ -83,10 +83,10 @@ func (q *Queries) ListChannelKeys(ctx context.Context) ([]RoutingChannelKey, err
 			&i.ID,
 			&i.ChannelID,
 			&i.Name,
-			&i.ApiKey,
-			&i.Weight,
 			&i.Enabled,
+			&i.Weight,
 			&i.UpdatedAt,
+			&i.ApiKey,
 		); err != nil {
 			return nil, err
 		}
@@ -102,7 +102,7 @@ func (q *Queries) ListChannelKeys(ctx context.Context) ([]RoutingChannelKey, err
 }
 
 const listChannelKeysByChannel = `-- name: ListChannelKeysByChannel :many
-SELECT id, channel_id, name, api_key, weight, enabled, updated_at
+SELECT id, channel_id, name, enabled, weight, updated_at, api_key
 FROM routing_channel_keys
 WHERE channel_id = $1
 ORDER BY id ASC
@@ -121,10 +121,10 @@ func (q *Queries) ListChannelKeysByChannel(ctx context.Context, channelID string
 			&i.ID,
 			&i.ChannelID,
 			&i.Name,
-			&i.ApiKey,
-			&i.Weight,
 			&i.Enabled,
+			&i.Weight,
 			&i.UpdatedAt,
+			&i.ApiKey,
 		); err != nil {
 			return nil, err
 		}
@@ -140,7 +140,7 @@ func (q *Queries) ListChannelKeysByChannel(ctx context.Context, channelID string
 }
 
 const listChannels = `-- name: ListChannels :many
-SELECT id, name, format, base_url, auth_header, group_id, priority, weight, enabled, proxy_enabled, models_json, model_mapping_json, extra_headers_json, updated_at
+SELECT id, name, enabled, group_id, format, base_url, priority, weight, proxy_enabled, auth_header, models_json, model_mapping_json, extra_headers_json, updated_at
 FROM routing_channels
 ORDER BY priority DESC, id ASC
 `
@@ -157,14 +157,14 @@ func (q *Queries) ListChannels(ctx context.Context) ([]RoutingChannel, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Enabled,
+			&i.GroupID,
 			&i.Format,
 			&i.BaseUrl,
-			&i.AuthHeader,
-			&i.GroupID,
 			&i.Priority,
 			&i.Weight,
-			&i.Enabled,
 			&i.ProxyEnabled,
+			&i.AuthHeader,
 			&i.ModelsJson,
 			&i.ModelMappingJson,
 			&i.ExtraHeadersJson,

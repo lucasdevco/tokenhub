@@ -19,12 +19,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (request_id) DO NOTHING;
 
 -- name: ListObsRequestLogs :many
-SELECT request_id, trace_id, tenant_id, token_id, channel_id, channel_name,
-       protocol, model, upstream_model, method, path, status_code,
-       streamed, partial_stream, attempt_count,
+SELECT request_id, started_at, status_code, model, channel_name,
+       duration_ms, ttft_ms, attempt_count, error_message,
+       protocol, upstream_model, method, path, streamed, partial_stream,
        input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-       ttft_ms, duration_ms, error_message, payload_state, archive_key, archived_at,
-       started_at, completed_at
+       tenant_id, token_id, channel_id, trace_id,
+       payload_state, archive_key, archived_at, completed_at
 FROM obs_request_logs
 WHERE (sqlc.arg(tenant_id) = '' OR tenant_id = sqlc.arg(tenant_id))
   AND (sqlc.arg(model) = '' OR model = sqlc.arg(model))
@@ -34,18 +34,18 @@ ORDER BY started_at DESC, request_id DESC
 LIMIT sqlc.arg(query_limit);
 
 -- name: GetObsRequestLog :one
-SELECT request_id, trace_id, tenant_id, token_id, channel_id, channel_name,
-       protocol, model, upstream_model, method, path, status_code,
-       streamed, partial_stream, attempt_count,
+SELECT request_id, started_at, status_code, model, channel_name,
+       duration_ms, ttft_ms, attempt_count, error_message,
+       protocol, upstream_model, method, path, streamed, partial_stream,
        input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens,
-       ttft_ms, duration_ms, error_message, payload_state, archive_key, archived_at,
-       started_at, completed_at
+       tenant_id, token_id, channel_id, trace_id,
+       payload_state, archive_key, archived_at, completed_at
 FROM obs_request_logs
 WHERE request_id = ?;
 
 -- name: GetObsRequestPayload :one
-SELECT request_id, request_headers_json, request_body,
-       response_headers_json, response_body, attempts_json, created_at
+SELECT request_id, created_at, attempts_json,
+       request_body, response_body, request_headers_json, response_headers_json
 FROM obs_request_payloads
 WHERE request_id = ?;
 

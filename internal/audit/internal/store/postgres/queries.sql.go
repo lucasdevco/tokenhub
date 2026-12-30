@@ -62,9 +62,9 @@ func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) 
 }
 
 const listAuditLogs = `-- name: ListAuditLogs :many
-SELECT audit_id, occurred_at, actor_type, actor_id, tenant_id,
-       action, resource_type, resource_id, before_summary, after_summary,
-       result, reason_code, client_ip, user_agent, request_id, trace_id
+SELECT audit_id, occurred_at, result, reason_code, action,
+       resource_type, resource_id, actor_type, actor_id, tenant_id,
+       request_id, trace_id, client_ip, user_agent, before_summary, after_summary
 FROM audit_logs
 WHERE ($1::TEXT = '' OR tenant_id = $1::TEXT)
   AND ($2::TEXT = '' OR actor_id = $2::TEXT)
@@ -112,20 +112,20 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 		if err := rows.Scan(
 			&i.AuditID,
 			&i.OccurredAt,
-			&i.ActorType,
-			&i.ActorID,
-			&i.TenantID,
+			&i.Result,
+			&i.ReasonCode,
 			&i.Action,
 			&i.ResourceType,
 			&i.ResourceID,
-			&i.BeforeSummary,
-			&i.AfterSummary,
-			&i.Result,
-			&i.ReasonCode,
-			&i.ClientIp,
-			&i.UserAgent,
+			&i.ActorType,
+			&i.ActorID,
+			&i.TenantID,
 			&i.RequestID,
 			&i.TraceID,
+			&i.ClientIp,
+			&i.UserAgent,
+			&i.BeforeSummary,
+			&i.AfterSummary,
 		); err != nil {
 			return nil, err
 		}

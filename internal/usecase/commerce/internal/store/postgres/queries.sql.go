@@ -38,8 +38,8 @@ func (q *Queries) ClaimOrderPaid(ctx context.Context, arg ClaimOrderPaidParams) 
 }
 
 const getOrderByExternal = `-- name: GetOrderByExternal :one
-SELECT id, tenant_id, payment_provider, external_order_id, order_type,
-       amount_units, plan_code, period_days, status, paid_at, created_at, updated_at
+SELECT id, status, tenant_id, order_type, amount_units, paid_at,
+       payment_provider, external_order_id, plan_code, period_days, created_at, updated_at
 FROM commerce_payment_orders
 WHERE payment_provider = $1 AND external_order_id = $2
 `
@@ -54,15 +54,15 @@ func (q *Queries) GetOrderByExternal(ctx context.Context, arg GetOrderByExternal
 	var i CommercePaymentOrder
 	err := row.Scan(
 		&i.ID,
+		&i.Status,
 		&i.TenantID,
-		&i.PaymentProvider,
-		&i.ExternalOrderID,
 		&i.OrderType,
 		&i.AmountUnits,
+		&i.PaidAt,
+		&i.PaymentProvider,
+		&i.ExternalOrderID,
 		&i.PlanCode,
 		&i.PeriodDays,
-		&i.Status,
-		&i.PaidAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -134,8 +134,8 @@ func (q *Queries) InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventPa
 }
 
 const listOrdersByTenant = `-- name: ListOrdersByTenant :many
-SELECT id, tenant_id, payment_provider, external_order_id, order_type,
-       amount_units, plan_code, period_days, status, paid_at, created_at, updated_at
+SELECT id, status, tenant_id, order_type, amount_units, paid_at,
+       payment_provider, external_order_id, plan_code, period_days, created_at, updated_at
 FROM commerce_payment_orders
 WHERE tenant_id = $1
 ORDER BY created_at DESC, id DESC
@@ -158,15 +158,15 @@ func (q *Queries) ListOrdersByTenant(ctx context.Context, arg ListOrdersByTenant
 		var i CommercePaymentOrder
 		if err := rows.Scan(
 			&i.ID,
+			&i.Status,
 			&i.TenantID,
-			&i.PaymentProvider,
-			&i.ExternalOrderID,
 			&i.OrderType,
 			&i.AmountUnits,
+			&i.PaidAt,
+			&i.PaymentProvider,
+			&i.ExternalOrderID,
 			&i.PlanCode,
 			&i.PeriodDays,
-			&i.Status,
-			&i.PaidAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

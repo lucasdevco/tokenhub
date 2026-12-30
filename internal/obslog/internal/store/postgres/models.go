@@ -7,49 +7,49 @@ package postgres
 type AuditLog struct {
 	AuditID       string
 	OccurredAt    int64
-	ActorType     string
-	ActorID       string
-	TenantID      string
+	Result        string
+	ReasonCode    string
 	Action        string
 	ResourceType  string
 	ResourceID    string
-	BeforeSummary string
-	AfterSummary  string
-	Result        string
-	ReasonCode    string
-	ClientIp      string
-	UserAgent     string
+	ActorType     string
+	ActorID       string
+	TenantID      string
 	RequestID     string
 	TraceID       string
+	ClientIp      string
+	UserAgent     string
+	BeforeSummary string
+	AfterSummary  string
 }
 
 type AuthApiToken struct {
 	ID                string
-	TenantID          string
-	UserID            string
 	Name              string
 	TokenPrefix       string
-	TokenHash         string
+	TenantID          string
 	GroupID           string
-	AllowedModelsJson string
-	AllowedIpsJson    string
-	QuotaLimitUnits   int64
-	UsedUnits         int64
-	ExpiresAt         int64
 	RevokedAt         int64
+	ExpiresAt         int64
+	UsedUnits         int64
+	QuotaLimitUnits   int64
 	LastUsedAt        int64
+	UserID            string
 	CreatedAt         int64
 	UpdatedAt         int64
+	AllowedModelsJson string
+	AllowedIpsJson    string
+	TokenHash         string
 }
 
 type AuthChallenge struct {
 	ID          string
 	Kind        string
 	UserID      string
-	PayloadJson string
-	ExpiresAt   int64
 	ConsumedAt  int64
+	ExpiresAt   int64
 	CreatedAt   int64
+	PayloadJson string
 }
 
 type AuthOauthIdentity struct {
@@ -66,96 +66,96 @@ type AuthPasskey struct {
 	CredentialID string
 	UserID       string
 	Name         string
-	PublicKeyPem string
 	SignCount    int64
 	CreatedAt    int64
 	UpdatedAt    int64
+	PublicKeyPem string
 }
 
 type AuthRbacPolicy struct {
 	Role            string
-	PermissionsJson string
 	UpdatedAt       int64
+	PermissionsJson string
 }
 
 type AuthSession struct {
 	ID        string
 	UserID    string
 	TenantID  string
-	TokenHash string
-	ReauthAt  int64
-	ExpiresAt int64
 	RevokedAt int64
+	ExpiresAt int64
+	ReauthAt  int64
 	ClientIp  string
 	UserAgent string
 	CreatedAt int64
 	UpdatedAt int64
+	TokenHash string
 }
 
 type AuthUser struct {
 	ID           string
-	TenantID     string
 	Username     string
-	Email        string
-	PasswordHash string
 	Role         string
 	Enabled      int32
+	TenantID     string
+	Email        string
 	CreatedAt    int64
 	UpdatedAt    int64
+	PasswordHash string
 }
 
 type BillingLedgerEntry struct {
 	ID             string
-	RequestID      string
-	ReservationID  string
+	CreatedAt      int64
 	TenantID       string
 	EntryType      string
 	AmountUnits    int64
-	PricingVersion int64
 	Model          string
+	RequestID      string
 	PartialStream  int32
 	Saturated      int32
+	ReservationID  string
+	PricingVersion int64
 	MetaJson       string
-	CreatedAt      int64
 }
 
 type BillingModelPrice struct {
 	Model     string
 	Version   int64
-	SpecJson  string
 	Active    int32
 	CreatedAt int64
+	SpecJson  string
 }
 
 type BillingReservation struct {
 	ID                  string
 	RequestID           string
+	Status              string
 	TenantID            string
 	Model               string
-	PricingVersion      int64
-	PricingSnapshotJson string
-	SubscriptionID      string
+	OwnerInstanceID     string
 	ReservedSubUnits    int64
 	ReservedWalletUnits int64
-	Status              string
-	OwnerInstanceID     string
-	HardDeadlineAt      int64
-	UsageSnapshotJson   string
 	PartialStream       int32
+	HardDeadlineAt      int64
 	CreatedAt           int64
 	UpdatedAt           int64
+	SubscriptionID      string
+	PricingVersion      int64
+	UsageSnapshotJson   string
+	PricingSnapshotJson string
 }
 
 type BillingSubscription struct {
 	ID               string
 	TenantID         string
+	Status           string
 	PlanCode         string
 	PeriodQuotaUnits int64
 	UsedUnits        int64
 	ReservedUnits    int64
 	PeriodStart      int64
 	PeriodEnd        int64
-	Status           string
 	UpdatedAt        int64
 }
 
@@ -168,76 +168,76 @@ type BillingWallet struct {
 
 type CommercePaymentOrder struct {
 	ID              string
+	Status          string
 	TenantID        string
-	PaymentProvider string
-	ExternalOrderID string
 	OrderType       string
 	AmountUnits     int64
+	PaidAt          int64
+	PaymentProvider string
+	ExternalOrderID string
 	PlanCode        string
 	PeriodDays      int32
-	Status          string
-	PaidAt          int64
 	CreatedAt       int64
 	UpdatedAt       int64
 }
 
 type InstanceHeartbeat struct {
 	InstanceID      string
+	Status          string
+	LastHeartbeatAt int64
 	Role            string
 	StartedAt       int64
-	LastHeartbeatAt int64
-	Status          string
 }
 
 type ObsRequestLog struct {
 	RequestID        string
-	TraceID          string
-	TenantID         string
-	TokenID          string
-	ChannelID        string
-	ChannelName      string
-	Protocol         string
+	StartedAt        int64
+	StatusCode       int32
 	Model            string
+	ChannelName      string
+	DurationMs       int64
+	TtftMs           int64
+	AttemptCount     int32
+	ErrorMessage     string
+	Protocol         string
 	UpstreamModel    string
 	Method           string
 	Path             string
-	StatusCode       int32
 	Streamed         int32
 	PartialStream    int32
-	AttemptCount     int32
 	InputTokens      int64
 	OutputTokens     int64
 	CacheReadTokens  int64
 	CacheWriteTokens int64
 	ReasoningTokens  int64
-	TtftMs           int64
-	DurationMs       int64
-	ErrorMessage     string
+	TenantID         string
+	TokenID          string
+	ChannelID        string
+	TraceID          string
 	PayloadState     string
 	ArchiveKey       string
 	ArchivedAt       int64
-	StartedAt        int64
 	CompletedAt      int64
 }
 
 type ObsRequestPayload struct {
 	RequestID           string
-	RequestHeadersJson  string
-	RequestBody         string
-	ResponseHeadersJson string
-	ResponseBody        string
-	AttemptsJson        string
 	CreatedAt           int64
+	AttemptsJson        string
+	RequestBody         string
+	ResponseBody        string
+	RequestHeadersJson  string
+	ResponseHeadersJson string
 }
 
 type OutboxEvent struct {
 	ID          string
+	Status      string
 	Topic       string
 	AggregateID string
-	PayloadJson string
-	Status      string
 	CreatedAt   int64
 	PublishedAt int64
+	PayloadJson string
 }
 
 type RateLimitBucket struct {
@@ -249,14 +249,14 @@ type RateLimitBucket struct {
 type RoutingChannel struct {
 	ID               string
 	Name             string
+	Enabled          int32
+	GroupID          string
 	Format           string
 	BaseUrl          string
-	AuthHeader       string
-	GroupID          string
 	Priority         int32
 	Weight           int32
-	Enabled          int32
 	ProxyEnabled     int32
+	AuthHeader       string
 	ModelsJson       string
 	ModelMappingJson string
 	ExtraHeadersJson string
@@ -267,10 +267,10 @@ type RoutingChannelKey struct {
 	ID        string
 	ChannelID string
 	Name      string
-	ApiKey    string
-	Weight    int32
 	Enabled   int32
+	Weight    int32
 	UpdatedAt int64
+	ApiKey    string
 }
 
 type RoutingGroup struct {

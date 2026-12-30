@@ -9,9 +9,9 @@ INSERT INTO audit_logs (
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);
 
 -- name: ListAuditLogs :many
-SELECT audit_id, occurred_at, actor_type, actor_id, tenant_id,
-       action, resource_type, resource_id, before_summary, after_summary,
-       result, reason_code, client_ip, user_agent, request_id, trace_id
+SELECT audit_id, occurred_at, result, reason_code, action,
+       resource_type, resource_id, actor_type, actor_id, tenant_id,
+       request_id, trace_id, client_ip, user_agent, before_summary, after_summary
 FROM audit_logs
 WHERE (sqlc.arg(tenant_id)::TEXT = '' OR tenant_id = sqlc.arg(tenant_id)::TEXT)
   AND (sqlc.arg(actor_id)::TEXT = '' OR actor_id = sqlc.arg(actor_id)::TEXT)
