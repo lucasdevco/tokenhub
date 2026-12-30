@@ -7,9 +7,9 @@ node = "24.14.1"
 [tasks."install:web"]
 description = "Install frontend dependencies from the lockfile"
 env = { CI = "true" }
-sources = ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "web/package.json"]
-outputs = ["node_modules/.modules.yaml"]
-run = "pnpm install --frozen-lockfile && touch node_modules/.modules.yaml"
+sources = ["web/package.json", "web/pnpm-lock.yaml", "web/pnpm-workspace.yaml"]
+outputs = ["web/node_modules/.modules.yaml"]
+run = "pnpm --dir web install --frozen-lockfile && touch web/node_modules/.modules.yaml"
 
 [tasks.setup]
 description = "Download Go and frontend dependencies"
@@ -27,12 +27,12 @@ run = "pnpm --dir web build"
 [tasks."build:web:local"]
 description = "Build the local embedded React frontend with Turborepo cache"
 depends = ["install:web"]
-run = "pnpm exec turbo run build:local"
+run = "node web/scripts/turbo.mjs run build:local"
 
 [tasks."build:web:server"]
 description = "Build the server embedded React frontend with Turborepo cache"
 depends = ["install:web"]
-run = "pnpm exec turbo run build:server"
+run = "node web/scripts/turbo.mjs run build:server"
 
 [tasks.build]
 description = "Build the CLI, server, desktop app, and installer with embedded frontends"

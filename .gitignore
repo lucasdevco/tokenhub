@@ -64,8 +64,6 @@ server.*.toml
 
 # Desktop and frontend builds
 /build/
-/node_modules/
-/.turbo/
 /web/.turbo/
 /web/node_modules/
 /web/dist/

@@ -1,8 +1,0 @@
-{
-  "name": "tokenhub",
-  "private": true,
-  "packageManager": "pnpm@11.8.0",
-  "devDependencies": {
-    "turbo": "^2.11.18"
-  }
-}
