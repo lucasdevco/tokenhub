@@ -5,7 +5,11 @@
 package provider
 
 import (
+	"bufio"
 	"bytes"
+	"compress/flate"
+	"compress/gzip"
+	"compress/zlib"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +21,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/andybalholm/brotli"
+	"github.com/klauspost/compress/zstd"
 	"github.com/lucasdevco/tokenhub/internal/protocol"
 )
 
@@ -148,10 +154,11 @@ func (c *Client) ExecuteStream(ctx context.Context, attempt protocol.Attempt, si
 		retryable := !errors.Is(err, context.Canceled)
 		return report, &protocol.UpstreamError{Retryable: retryable, Err: err}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	report.UpstreamStatus = resp.StatusCode
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_ = decodeResponseBody(resp)
 		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 		report.UpstreamErrorBody = errBody
 		report.TotalDuration = time.Since(started)
@@ -160,6 +167,16 @@ func (c *Client) ExecuteStream(ctx context.Context, attempt protocol.Attempt, si
 			Headers:    resp.Header.Clone(),
 			Body:       errBody,
 			Retryable:  protocol.IsRetryableStatus(resp.StatusCode),
+		}
+	}
+
+	if err := decodeResponseBody(resp); err != nil {
+		report.TotalDuration = time.Since(started)
+		return report, &protocol.UpstreamError{
+			StatusCode: resp.StatusCode,
+			Headers:    resp.Header.Clone(),
+			Retryable:  false,
+			Err:        err,
 		}
 	}
 
@@ -474,4 +491,179 @@ func executeTranslatePath(
 		report.PartialStream = true
 	}
 	return report, streamErr
+}
+
+func parseContentEncodings(values []string) []string {
+	var out []string
+	for _, raw := range values {
+		for part := range strings.SplitSeq(raw, ",") {
+			enc := strings.ToLower(strings.TrimSpace(part))
+			if enc == "" || enc == "identity" {
+				continue
+			}
+			out = append(out, enc)
+		}
+	}
+	return out
+}
+
+func decodeResponseBody(resp *http.Response) error {
+	if resp == nil || resp.Body == nil {
+		return nil
+	}
+	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusNotModified {
+		return nil
+	}
+	if resp.Request != nil && resp.Request.Method == http.MethodHead {
+		return nil
+	}
+	encodings := parseContentEncodings(resp.Header.Values("Content-Encoding"))
+	if len(encodings) == 0 {
+		return nil
+	}
+	for _, enc := range encodings {
+		switch enc {
+		case "gzip", "x-gzip", "deflate", "br", "zstd":
+		default:
+			// Unsupported encoding; leave body and headers untouched.
+			return nil
+		}
+	}
+	if resp.Body == http.NoBody {
+		resp.Header.Del("Content-Encoding")
+		resp.Header.Del("Content-Length")
+		resp.ContentLength = -1
+		resp.Uncompressed = true
+		return nil
+	}
+
+	origBody := resp.Body
+	br := bufio.NewReader(origBody)
+	if _, err := br.Peek(1); err != nil {
+		if errors.Is(err, io.EOF) {
+			resp.Header.Del("Content-Encoding")
+			resp.Header.Del("Content-Length")
+			resp.ContentLength = -1
+			resp.Uncompressed = true
+			return nil
+		}
+		return fmt.Errorf("provider: peek compressed response body: %w", err)
+	}
+
+	rec := &recordingReader{r: br, recording: true}
+	var current io.Reader = rec
+	var decoders []io.Closer
+	restoreOnErr := func() {
+		for i := len(decoders) - 1; i >= 0; i-- {
+			_ = decoders[i].Close()
+		}
+		resp.Body = &decodedReadCloser{
+			r:       io.MultiReader(bytes.NewReader(rec.buf), br),
+			closers: []io.Closer{origBody},
+		}
+	}
+
+	// Peel encodings in reverse order (RFC 9110 Section 8.4).
+	for i := len(encodings) - 1; i >= 0; i-- {
+		switch encodings[i] {
+		case "gzip", "x-gzip":
+			gr, err := gzip.NewReader(current)
+			if err != nil {
+				restoreOnErr()
+				return fmt.Errorf("provider: open gzip decoder: %w", err)
+			}
+			decoders = append(decoders, gr)
+			current = gr
+		case "deflate":
+			dr, err := newDeflateReader(current)
+			if err != nil {
+				restoreOnErr()
+				return fmt.Errorf("provider: open deflate decoder: %w", err)
+			}
+			decoders = append(decoders, dr)
+			current = dr
+		case "br":
+			current = brotli.NewReader(current)
+		case "zstd":
+			zr, err := zstd.NewReader(current, zstd.WithDecoderConcurrency(1))
+			if err != nil {
+				restoreOnErr()
+				return fmt.Errorf("provider: open zstd decoder: %w", err)
+			}
+			decoders = append(decoders, zstdCloser{zr})
+			current = zr
+		}
+	}
+
+	rec.stop()
+	closers := append([]io.Closer{origBody}, decoders...)
+	resp.Body = &decodedReadCloser{r: current, closers: closers}
+	resp.Header.Del("Content-Encoding")
+	resp.Header.Del("Content-Length")
+	resp.ContentLength = -1
+	resp.Uncompressed = true
+	return nil
+}
+
+func newDeflateReader(r io.Reader) (io.ReadCloser, error) {
+	dbr, ok := r.(*bufio.Reader)
+	if !ok {
+		dbr = bufio.NewReader(r)
+	}
+	hdr, err := dbr.Peek(2)
+	if err == nil && len(hdr) == 2 && hdr[0]&0x0f == 8 && (hdr[0]>>4) <= 7 && (int(hdr[0])<<8|int(hdr[1]))%31 == 0 {
+		zr, zErr := zlib.NewReader(dbr)
+		if zErr == nil {
+			return zr, nil
+		}
+		if !errors.Is(zErr, zlib.ErrHeader) {
+			return nil, zErr
+		}
+	}
+	return flate.NewReader(dbr), nil
+}
+
+type recordingReader struct {
+	r         io.Reader
+	recording bool
+	buf       []byte
+}
+
+func (r *recordingReader) Read(p []byte) (int, error) {
+	n, err := r.r.Read(p)
+	if n > 0 && r.recording {
+		r.buf = append(r.buf, p[:n]...)
+	}
+	return n, err
+}
+
+func (r *recordingReader) stop() {
+	r.recording = false
+	r.buf = nil
+}
+
+type decodedReadCloser struct {
+	r       io.Reader
+	closers []io.Closer
+}
+
+func (d *decodedReadCloser) Read(p []byte) (int, error) {
+	return d.r.Read(p)
+}
+
+func (d *decodedReadCloser) Close() error {
+	var err error
+	for i := len(d.closers) - 1; i >= 0; i-- {
+		err = errors.Join(err, d.closers[i].Close())
+	}
+	return err
+}
+
+type zstdCloser struct {
+	*zstd.Decoder
+}
+
+func (z zstdCloser) Close() error {
+	z.Decoder.Close()
+	return nil
 }

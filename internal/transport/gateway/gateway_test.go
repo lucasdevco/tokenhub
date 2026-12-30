@@ -2,6 +2,7 @@ package gateway_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
@@ -9,10 +10,13 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/andybalholm/brotli"
+	"github.com/klauspost/compress/zstd"
 	"github.com/lucasdevco/tokenhub/internal/protocol"
 	"github.com/lucasdevco/tokenhub/internal/provider"
 	"github.com/lucasdevco/tokenhub/internal/transport/gateway"
@@ -212,5 +216,109 @@ func TestLocalHandlerSelectionAuthAndPassthrough(t *testing.T) {
 	h.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK || rr.Body.String() != "ok:/v1/models" || rr.Header().Get("X-Backend-Auth") != "Bearer backend-secret" {
 		t.Fatalf("unexpected passthrough response: code=%d body=%q auth=%q", rr.Code, rr.Body.String(), rr.Header().Get("X-Backend-Auth"))
+	}
+}
+
+type recordingLocalObserver struct {
+	mu      sync.Mutex
+	records []gateway.LocalPassthroughRecord
+}
+
+func (o *recordingLocalObserver) MaxPayloadBytes() int { return 1 << 20 }
+
+func (o *recordingLocalObserver) StartLive(context.Context, relay.LiveStartInput) relay.LiveStream {
+	return nil
+}
+
+func (o *recordingLocalObserver) RecordPassthrough(_ context.Context, rec gateway.LocalPassthroughRecord) {
+	o.mu.Lock()
+	o.records = append(o.records, rec)
+	o.mu.Unlock()
+}
+
+func TestLocalHandlerPassthroughDecompressesCompressedResponses(t *testing.T) {
+	const plainJSON = `{"object":"list","data":[{"id":"gpt-4o"}]}`
+	const wantAcceptEncoding = "gzip, br, zstd"
+
+	for _, enc := range []string{"gzip", "br", "zstd"} {
+		t.Run(enc, func(t *testing.T) {
+			var buf bytes.Buffer
+			switch enc {
+			case "gzip":
+				w := gzip.NewWriter(&buf)
+				_, _ = io.WriteString(w, plainJSON)
+				_ = w.Close()
+			case "br":
+				w := brotli.NewWriter(&buf)
+				_, _ = io.WriteString(w, plainJSON)
+				_ = w.Close()
+			case "zstd":
+				w, err := zstd.NewWriter(&buf)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _ = io.WriteString(w, plainJSON)
+				_ = w.Close()
+			}
+			compressed := buf.Bytes()
+
+			var seenAcceptEncoding string
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				seenAcceptEncoding = r.Header.Get("Accept-Encoding")
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Content-Encoding", enc)
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(compressed)
+			}))
+			defer backend.Close()
+			parsedURL, _ := url.Parse(backend.URL)
+
+			obs := &recordingLocalObserver{}
+			client, err := provider.NewClient(provider.ClientOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.CloseIdleConnections()
+
+			h := gateway.NewLocalHandler()
+			h.SetTarget(&gateway.LocalTarget{
+				ProviderID:   "p1",
+				ProviderName: "test-provider",
+				BaseURL:      parsedURL,
+				Transport:    client.Transport(nil),
+				Observer:     obs,
+			})
+
+			req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+			req.Header.Set("Accept-Encoding", wantAcceptEncoding)
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, req)
+
+			if seenAcceptEncoding != wantAcceptEncoding {
+				t.Fatalf("upstream Accept-Encoding=%q, want %q", seenAcceptEncoding, wantAcceptEncoding)
+			}
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status=%d, want 200", rr.Code)
+			}
+			if ce := rr.Header().Get("Content-Encoding"); ce != "" {
+				t.Fatalf("downstream response still has Content-Encoding=%q", ce)
+			}
+			if rr.Body.String() != plainJSON {
+				t.Fatalf("downstream body=%q, want %q", rr.Body.String(), plainJSON)
+			}
+
+			obs.mu.Lock()
+			defer obs.mu.Unlock()
+			if len(obs.records) != 1 {
+				t.Fatalf("expected 1 recorded passthrough, got %d", len(obs.records))
+			}
+			rec := obs.records[0]
+			if string(rec.ResponseBody) != plainJSON {
+				t.Fatalf("recorded body=%q, want %q", string(rec.ResponseBody), plainJSON)
+			}
+			if ce := rec.ResponseHeaders["Content-Encoding"]; ce != "" {
+				t.Fatalf("recorded headers still have Content-Encoding=%q", ce)
+			}
+		})
 	}
 }
